@@ -1,0 +1,15 @@
+# Copy to config.toml and adjust.
+[bot]
+symbol = "BTC-USD"
+starting_cash = 10000.0
+fee_rate = 0.001          # 0.1% per trade
+
+[strategy]
+name = "sma_crossover"
+fast = 10
+slow = 30
+
+[risk]
+risk_per_trade = 0.02     # fraction of equity allocated per entry
+max_position_pct = 0.5    # max fraction of equity in one position
+stop_loss_pct = 0.05      # exit if price falls 5% below entry

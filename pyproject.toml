@@ -1,0 +1,15 @@
+[project]
+name = "tradingbot"
+version = "0.1.0"
+description = "A modular, paper-trading-first algorithmic trading bot"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+tradingbot = "tradingbot.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["tradingbot*"]
