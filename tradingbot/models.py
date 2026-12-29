@@ -24,6 +24,7 @@ class Bar:
     low: float
     close: float
     volume: float = 0.0
+    taker_buy_volume: float = 0.0  # volume from aggressive buyers (Binance provides it)
 
 
 @dataclass(frozen=True)

@@ -40,10 +40,10 @@ def write_csv(rows: list[list], path: str | Path) -> int:
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["timestamp", "open", "high", "low", "close", "volume"])
+        w.writerow(["timestamp", "open", "high", "low", "close", "volume", "taker_buy_volume"])
         for r in rows:
             ts = datetime.fromtimestamp(r[0] / 1000, tz=timezone.utc).replace(tzinfo=None)
-            w.writerow([ts.isoformat(), r[1], r[2], r[3], r[4], r[5]])
+            w.writerow([ts.isoformat(), r[1], r[2], r[3], r[4], r[5], r[9] if len(r) > 9 else ""])
     return len(rows)
 
 

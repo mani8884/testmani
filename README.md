@@ -51,6 +51,22 @@ python -m tradingbot backtest --config config.scalp.example.toml --csv data/BTCU
 
 Downloaded data files are git-ignored.
 
+### Strategies
+
+| Name | Timeframe | Idea |
+|---|---|---|
+| `sma_crossover` | any | Fast/slow moving-average crossover |
+| `ema_rsi_scalp` | 1m to 1h | Buy RSI pullbacks while price is above a slow EMA |
+| `breakout` | any | Channel breakout with optional volume and trend filters |
+| `flow_imbalance` | 1m | Buy when aggressive (taker) buyers dominate recent volume. This stands in for order-book imbalance, since historical order-book data isn't freely available |
+
+### Testing ideas without fooling yourself
+
+`tradingbot.research.walk_forward` ranks every parameter combination on the first two-thirds
+of the data, then reports the chosen settings on the last third, which played no part in choosing them.
+Expect training results to look much better than test results; only the test results count.
+See [docs/crypto-study.md](docs/crypto-study.md) for a full run on BTC, ETH and SOL.
+
 **Costs decide whether scalping works.** On the same random data, the example scalper loses
 about 5.5% with realistic crypto costs (0.04% fee, 1 bp spread, 0.5 bp slippage) and about 0.1% with none.
 A 0.4% profit target leaves little room once roughly 0.1% per round trip goes to costs.
@@ -71,6 +87,9 @@ Limits of bar-based backtests for scalping:
 | `tradingbot/broker/` | `Broker` interface + `PaperBroker` simulator |
 | `tradingbot/engine.py` | Main loop shared by backtests and (later) live runs |
 | `tradingbot/metrics.py` | Return, max drawdown, Sharpe, win rate |
+| `tradingbot/research.py` | Out-of-sample parameter search (`walk_forward`) |
+| `tradingbot/download.py` | Binance public candle downloader |
+| `scripts/crypto_study.py` | Runs every strategy x timeframe x coin through `walk_forward` |
 
 ## Design notes
 

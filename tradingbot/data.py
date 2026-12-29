@@ -11,7 +11,7 @@ from tradingbot.models import Bar
 
 
 def load_csv(path: str | Path) -> list[Bar]:
-    """Load OHLCV bars from a CSV with headers: timestamp,open,high,low,close[,volume].
+    """Load OHLCV bars from a CSV with headers: timestamp,open,high,low,close[,volume][,taker_buy_volume].
 
     timestamp must be ISO-8601 (e.g. 2024-01-01 or 2024-01-01T09:30:00).
     """
@@ -26,6 +26,7 @@ def load_csv(path: str | Path) -> list[Bar]:
                     low=float(row["low"]),
                     close=float(row["close"]),
                     volume=float(row.get("volume") or 0.0),
+                    taker_buy_volume=float(row.get("taker_buy_volume") or 0.0),
                 )
             )
     bars.sort(key=lambda b: b.timestamp)
