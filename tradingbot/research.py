@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from tradingbot.broker.paper import PaperBroker
 from tradingbot.data import bar_interval
 from tradingbot.engine import Engine
+from tradingbot.funding import FundingSchedule
 from tradingbot.metrics import Report, build_report, periods_per_year
 from tradingbot.models import Bar
 from tradingbot.risk import RiskManager
@@ -25,6 +26,7 @@ class Costs:
     fee_rate: float = 0.0005     # per fill
     spread_bps: float = 0.2
     slippage_bps: float = 0.5
+    funding: FundingSchedule | None = None   # perpetual funding; None = no funding payments
 
 
 @dataclass
@@ -46,9 +48,9 @@ def expand_grid(grid: dict[str, list]) -> list[dict]:
 
 def backtest(bars: list[Bar], strategy: str, strategy_params: dict, risk_params: dict,
              costs: Costs, starting_cash: float = 10_000.0) -> Report:
-    broker = PaperBroker(starting_cash, costs.fee_rate, costs.spread_bps, costs.slippage_bps)
-    engine = Engine("X", build_strategy(strategy, **strategy_params), broker, RiskManager(**risk_params),
-                    costs.fee_rate)
+    risk = RiskManager(**risk_params)
+    broker = PaperBroker(starting_cash, costs.fee_rate, costs.spread_bps, costs.slippage_bps, risk.allow_short)
+    engine = Engine("X", build_strategy(strategy, **strategy_params), broker, risk, costs.fee_rate, costs.funding)
     result = engine.run(bars)
     return build_report(result.equity_curve, result.fills, starting_cash, periods_per_year(bar_interval(bars)))
 

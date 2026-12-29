@@ -13,6 +13,9 @@ class EMARSIScalp(Strategy):
     - Entry: RSI dips below ``oversold`` (a short pullback), then turns back up.
     - Exit: RSI recovers above ``exit_rsi``. Most exits are expected to come from the
       risk manager's tight take-profit / stop-loss / time stop instead.
+    - With shorting enabled, the mirror image: below the EMA, SHORT when RSI pops
+      above ``100 - oversold`` and turns back down; COVER when RSI falls to
+      ``100 - exit_rsi``.
     """
 
     def __init__(self, ema_period: int = 50, rsi_period: int = 7,
@@ -54,8 +57,13 @@ class EMARSIScalp(Strategy):
         prev_rsi, self._prev_rsi = self._prev_rsi, rsi
         if rsi is None or prev_rsi is None or self._count < self.ema_period:
             return Signal.HOLD
+        overbought = 100 - self.oversold
         if close > self._ema and prev_rsi < self.oversold <= rsi:
             return Signal.BUY
+        if self.allow_short and close < self._ema and prev_rsi > overbought >= rsi:
+            return Signal.SHORT
         if rsi >= self.exit_rsi:
             return Signal.SELL
+        if self.allow_short and rsi <= 100 - self.exit_rsi:
+            return Signal.COVER
         return Signal.HOLD

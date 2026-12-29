@@ -1,0 +1,25 @@
+# Long + short on perpetual futures (1x, no leverage), 1-hour bars.
+# Download data first:
+#   python -m tradingbot download BTCUSDT --interval 1h --days 365
+#   python -m tradingbot download-funding BTCUSDT --days 120
+[bot]
+symbol = "BTCUSDT"
+starting_cash = 10000.0
+fee_rate = 0.0005          # futures taker fee per fill
+spread_bps = 0.2
+slippage_bps = 0.5
+funding_csv = "data/BTCUSDT_funding.csv"   # real funding rates (OKX keeps ~3 months)
+funding_rate_8h = 0.0      # used for times the CSV doesn't cover
+
+[strategy]
+name = "ema_rsi_scalp"     # RSI pullback with a trend filter; mirrored for shorts
+ema_period = 200
+rsi_period = 14
+oversold = 25
+exit_rsi = 75
+
+[risk]
+allow_short = true
+risk_per_trade = 1.0
+max_position_pct = 1.0
+stop_loss_pct = 0.05

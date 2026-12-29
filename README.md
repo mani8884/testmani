@@ -60,6 +60,21 @@ Downloaded data files are git-ignored.
 | `breakout` | any | Channel breakout with optional volume and trend filters |
 | `flow_imbalance` | 1m | Buy when aggressive (taker) buyers dominate recent volume. This stands in for order-book imbalance, since historical order-book data isn't freely available |
 
+### Short selling (perpetual futures)
+
+Set `allow_short = true` under `[risk]` (see `config.futures.example.toml`). Strategies then also emit
+`SHORT` and `COVER` signals; `BUY` and `SHORT` reverse an opposite position. Stops, targets and time stops
+are mirrored for shorts. Positions are 1x (no leverage): a short is collateralised by account equity.
+
+Funding payments, made every 8h on perpetual futures, can be modelled from real history:
+
+```bash
+python -m tradingbot download-funding BTCUSDT --days 120   # OKX public API, ~3 months kept
+python -m tradingbot backtest --config config.futures.example.toml --csv data/BTCUSDT_1h.csv
+```
+
+With shorting off (the default) behaviour is exactly long-only, as before.
+
 ### Testing ideas without fooling yourself
 
 `tradingbot.research.walk_forward` ranks every parameter combination on the first two-thirds
@@ -88,14 +103,15 @@ Limits of bar-based backtests for scalping:
 | `tradingbot/engine.py` | Main loop shared by backtests and (later) live runs |
 | `tradingbot/metrics.py` | Return, max drawdown, Sharpe, win rate |
 | `tradingbot/research.py` | Out-of-sample parameter search (`walk_forward`) |
-| `tradingbot/download.py` | Binance public candle downloader |
+| `tradingbot/download.py` | Binance candle and OKX funding-rate downloaders |
+| `tradingbot/funding.py` | Perpetual-futures funding schedule |
 | `scripts/crypto_study.py` | Runs every strategy x timeframe x coin through `walk_forward` |
 
 ## Design notes
 
 - **No look-ahead:** signals computed on a bar's close execute at the **next bar's open**.
 - **Stops** are checked intrabar against the low. A gap down fills at the worse open price.
-- **Long-only** for now. The paper broker rejects short sales and overspending.
+- **Long-only by default.** Shorting must be enabled explicitly; the paper broker rejects overspending.
 - Fees are charged on every fill (`fee_rate`).
 
 ## Adding a strategy

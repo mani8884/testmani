@@ -21,6 +21,8 @@ class Report:
     profit_factor: float = 0.0
     total_fees: float = 0.0
     trades_per_day: float = 0.0
+    long_trades: int = 0
+    short_trades: int = 0
 
     def __str__(self) -> str:
         return (
@@ -58,19 +60,30 @@ def sharpe(values: list[float], periods_per_year: int = 252) -> float:
 
 
 def round_trip_pnls(fills: list[Fill]) -> list[float]:
-    """PnL (incl. fees) of each buy->flat round trip."""
-    pnls, cost, qty = [], 0.0, 0.0
+    """PnL (incl. fees) of each flat -> position -> flat round trip, long or short."""
+    pnls, cash_flow, qty = [], 0.0, 0.0
     for f in fills:
-        if f.order.side is Side.BUY:
-            cost += f.order.quantity * f.price + f.fee
-            qty += f.order.quantity
-        else:
-            proceeds = f.order.quantity * f.price - f.fee
-            portion = cost * (f.order.quantity / qty) if qty else 0.0
-            pnls.append(proceeds - portion)
-            cost -= portion
-            qty -= f.order.quantity
+        signed = f.order.quantity if f.order.side is Side.BUY else -f.order.quantity
+        cash_flow += -signed * f.price - f.fee
+        qty += signed
+        if abs(qty) <= 1e-9:
+            pnls.append(cash_flow)
+            cash_flow, qty = 0.0, 0.0
     return pnls
+
+
+def trade_directions(fills: list[Fill]) -> tuple[int, int]:
+    """(long, short) count of round trips, by the side of each opening fill."""
+    longs = shorts = 0
+    qty = 0.0
+    for f in fills:
+        if abs(qty) <= 1e-9:
+            if f.order.side is Side.BUY:
+                longs += 1
+            else:
+                shorts += 1
+        qty += f.order.quantity if f.order.side is Side.BUY else -f.order.quantity
+    return longs, shorts
 
 
 def build_report(equity_curve: list[tuple[datetime, float]], fills: list[Fill], starting_cash: float,
@@ -92,6 +105,8 @@ def build_report(equity_curve: list[tuple[datetime, float]], fills: list[Fill], 
         profit_factor=(gross_win / gross_loss) if gross_loss else (math.inf if gross_win else 0.0),
         total_fees=sum(f.fee for f in fills),
         trades_per_day=len(pnls) / days,
+        long_trades=trade_directions(fills)[0],
+        short_trades=trade_directions(fills)[1],
     )
 
 

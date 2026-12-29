@@ -17,6 +17,9 @@ class FlowImbalance(Strategy):
       ``entry_ratio`` of volume, that volume is above ``volume_mult`` x the
       ``volume_lookback`` average, and close is above a ``trend_ema`` EMA.
     - Exit: the buy ratio falls to ``exit_ratio`` or below.
+    - With shorting enabled, the mirror image: SHORT when aggressive sellers make up
+      ``entry_ratio`` of heavy volume below the EMA; COVER when the buy ratio rises
+      to ``1 - exit_ratio``.
     """
 
     def __init__(self, window: int = 5, entry_ratio: float = 0.6, exit_ratio: float = 0.5,
@@ -48,9 +51,15 @@ class FlowImbalance(Strategy):
             return Signal.HOLD
         ratio = sum(self._buy) / recent
         avg_window_vol = sum(vols) / len(vols) * self.window
-        trend_ok = not self.trend_ema or bar.close > self._ema
-        if ratio >= self.entry_ratio and recent > self.volume_mult * avg_window_vol and trend_ok:
+        heavy = recent > self.volume_mult * avg_window_vol
+        up_ok = not self.trend_ema or bar.close > self._ema
+        down_ok = not self.trend_ema or bar.close < self._ema
+        if ratio >= self.entry_ratio and heavy and up_ok:
             return Signal.BUY
+        if self.allow_short and 1 - ratio >= self.entry_ratio and heavy and down_ok:
+            return Signal.SHORT
         if ratio <= self.exit_ratio:
             return Signal.SELL
+        if self.allow_short and ratio >= 1 - self.exit_ratio:
+            return Signal.COVER
         return Signal.HOLD

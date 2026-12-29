@@ -9,3 +9,4 @@ config.toml
 logs/
 data/*_1m.csv
 data/*_[0-9]*[mhd].csv
+data/*_funding.csv

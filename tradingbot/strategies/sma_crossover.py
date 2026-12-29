@@ -7,7 +7,10 @@ from tradingbot.strategies.base import Strategy
 
 
 class SMACrossover(Strategy):
-    """Buy when the fast SMA crosses above the slow SMA; sell on the reverse cross."""
+    """Buy when the fast SMA crosses above the slow SMA; sell on the reverse cross.
+
+    With shorting enabled the bot is always in the market: the down-cross flips to short.
+    """
 
     def __init__(self, fast: int = 10, slow: int = 30):
         if fast <= 0 or slow <= 0 or fast >= slow:
@@ -31,5 +34,5 @@ class SMACrossover(Strategy):
         if prev <= 0 < diff:
             return Signal.BUY
         if prev >= 0 > diff:
-            return Signal.SELL
+            return Signal.SHORT if self.allow_short else Signal.SELL
         return Signal.HOLD

@@ -1,7 +1,8 @@
 # Crypto strategy study: slower timeframes and new scalping signals
 
 Run on 2026-12-29 with `python scripts/crypto_study.py --out docs/crypto-study-results.md`.
-Full table: [crypto-study-results.md](crypto-study-results.md).
+Full tables: [long-only](crypto-study-results.md) and
+[long + short](crypto-study-results-short.md) (`--short`).
 
 ## Setup
 
@@ -28,11 +29,43 @@ Full table: [crypto-study-results.md](crypto-study-results.md).
    RSI scalper (-13% to -15% at the same fees). Tuning pushed it to its strictest filters, so it took very few trades,
    which suggests the edge is thin.
 6. **Long-only is the biggest limitation.** In a market that fell around 40%, the best a long-only bot can do is sit
-   out. Allowing short positions (perpetual futures) is the obvious next experiment.
+   out. See the long + short results below.
+
+## Adding short positions (perpetual futures)
+
+Same data, method and fees, now run with `--short`. Shorts are 1x with no leverage. Funding uses real OKX
+perpetual rates where they exist (about the last 3 months, which covers most test slices) and 0 before that.
+The stress column makes shorts pay 0.01% every 8 hours throughout.
+
+Test-slice return, long-only vs long + short:
+
+| TF | Strategy | BTC | ETH | SOL |
+|---|---|---|---|---|
+| 1h | breakout | -19.3% -> -21.2% | -23.7% -> **+5.6%** | -37.2% -> -26.0% |
+| 1h | RSI pullback | +8.6% -> **+5.4%** | +1.2% -> **+4.6%** | -25.7% -> -23.2% |
+| 1h | SMA crossover | -17.5% -> **+8.1%** | -20.8% -> -14.6% | -2.3% -> **+24.3%** |
+| 15m | breakout | -8.3% -> **+21.5%** | -29.0% -> -15.6% | -12.8% -> -6.6% |
+| 15m | RSI pullback | -1.6% -> **+7.3%** | -3.1% -> **+2.0%** | -22.6% -> -10.0% |
+| 1m | breakout | -4.1% -> -6.6% | -5.2% -> -17.8% | -11.6% -> -13.4% |
+| 1m | flow imbalance | -0.1% -> -4.3% | -3.8% -> **+0.7%** | -1.1% -> **+0.6%** |
+
+Buy-and-hold over the same slices: about -38% to -44% (1h), -32% to -38% (15m), roughly flat (1m).
+
+1. **On 15m and 1h bars, shorting improved 13 of 15 results, and 8 of 15 became profitable.** On 1m it mostly made
+   things worse: twice the trades means twice the costs.
+2. **Funding was minor.** Stressing it changed test returns by under 2.5 points, because positions here last hours to days.
+3. **The most consistent idea is the RSI pullback on BTC and ETH.** It was positive in 6 of the 8 BTC/ETH tests across
+   1h and 15m, long-only and long + short. It loses on SOL every time.
+4. **Nothing works on all three coins at any timeframe,** and big single numbers (+24% SOL SMA, +21% BTC 15m breakout)
+   came from 10-90 trades in a single crash. That's encouraging but not proof.
+5. **A falling market is the easy case for shorting.** Many strategies still lost money in a steady 40% decline,
+   which says the signals are weak. A rising or sideways period is the real test.
 
 ## Caveats
 
 - One market regime (a bear market) and one test window per coin. A real conclusion needs several windows
   (rolling walk-forward) and a bull-market period too.
 - The 1m tests cover only about 10 days.
-- Fills are simulated at bar prices. Funding rates on perpetual futures are not modelled.
+- Fills are simulated at bar prices, and spot prices stand in for futures prices (they track closely).
+- Funding history only covers the last ~3 months; earlier funding is set to 0.
+- No liquidation modelling, which is safe only because positions are 1x with stop-losses.

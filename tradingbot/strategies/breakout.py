@@ -13,6 +13,9 @@ class Breakout(Strategy):
     - Optional filters: volume above ``volume_mult`` x its recent average, and close
       above a ``trend_ema``-period EMA. Set either to 0 to disable it.
     - Exit: close breaks below the lowest low of the previous ``exit_period`` bars.
+    - With shorting enabled, the mirror image: SHORT on a break below the
+      ``entry_period`` low (below the EMA if the trend filter is on), COVER on a
+      break above the ``exit_period`` high.
     """
 
     def __init__(self, entry_period: int = 20, exit_period: int = 10,
@@ -42,13 +45,20 @@ class Breakout(Strategy):
             highs, lows = list(self._highs), list(self._lows)
             upper = max(highs[-self.entry_period:])
             lower = min(lows[-self.exit_period:])
+            lower_entry = min(lows[-self.entry_period:])
+            upper_exit = max(highs[-self.exit_period:])
             avg_vol = sum(self._vols) / len(self._vols)
             vol_ok = not self.volume_mult or bar.volume > self.volume_mult * avg_vol
-            trend_ok = not self.trend_ema or bar.close > self._ema
-            if bar.close > upper and vol_ok and trend_ok:
+            up_ok = not self.trend_ema or bar.close > self._ema
+            down_ok = not self.trend_ema or bar.close < self._ema
+            if bar.close > upper and vol_ok and up_ok:
                 signal = Signal.BUY
+            elif self.allow_short and bar.close < lower_entry and vol_ok and down_ok:
+                signal = Signal.SHORT
             elif bar.close < lower:
                 signal = Signal.SELL
+            elif self.allow_short and bar.close > upper_exit:
+                signal = Signal.COVER
 
         # update windows only after deciding, so the channel excludes the current bar
         self._highs.append(bar.high)

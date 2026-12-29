@@ -11,8 +11,10 @@ class Side(str, Enum):
 
 
 class Signal(str, Enum):
-    BUY = "buy"
-    SELL = "sell"
+    BUY = "buy"      # bullish: go long (covers any short first)
+    SELL = "sell"    # exit a long position
+    SHORT = "short"  # bearish: go short (exits any long first); only emitted when shorting is enabled
+    COVER = "cover"  # exit a short position
     HOLD = "hold"
 
 
@@ -44,10 +46,19 @@ class Fill:
 
 @dataclass
 class Position:
+    """Signed position: quantity > 0 is long, < 0 is short."""
     symbol: str
     quantity: float = 0.0
     avg_price: float = 0.0
 
     @property
     def is_open(self) -> bool:
+        return self.quantity != 0
+
+    @property
+    def is_long(self) -> bool:
         return self.quantity > 0
+
+    @property
+    def is_short(self) -> bool:
+        return self.quantity < 0

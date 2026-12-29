@@ -13,6 +13,8 @@ class Config:
     spread_bps: float = 0.0
     slippage_bps: float = 0.0
     periods_per_year: int | None = None   # None = infer from bar spacing (24/7 market)
+    funding_csv: str | None = None        # perpetual funding history (see download-funding)
+    funding_rate_8h: float = 0.0          # used when no CSV, or for times the CSV lacks
     strategy_name: str = "sma_crossover"
     strategy_params: dict = field(default_factory=lambda: {"fast": 10, "slow": 30})
     risk_per_trade: float = 0.02
@@ -22,6 +24,7 @@ class Config:
     max_hold_bars: int | None = None
     max_daily_loss_pct: float | None = None
     max_trades_per_day: int | None = None
+    allow_short: bool = False
 
 
 def load_config(path: str | Path | None) -> Config:
@@ -39,6 +42,8 @@ def load_config(path: str | Path | None) -> Config:
         spread_bps=float(bot.get("spread_bps", d.spread_bps)),
         slippage_bps=float(bot.get("slippage_bps", d.slippage_bps)),
         periods_per_year=bot.get("periods_per_year", d.periods_per_year),
+        funding_csv=bot.get("funding_csv", d.funding_csv),
+        funding_rate_8h=float(bot.get("funding_rate_8h", d.funding_rate_8h)),
         strategy_name=name,
         strategy_params=strat if (strat or name != d.strategy_name) else d.strategy_params,
         risk_per_trade=float(risk.get("risk_per_trade", d.risk_per_trade)),
@@ -48,4 +53,5 @@ def load_config(path: str | Path | None) -> Config:
         max_hold_bars=risk.get("max_hold_bars", d.max_hold_bars),
         max_daily_loss_pct=risk.get("max_daily_loss_pct", d.max_daily_loss_pct),
         max_trades_per_day=risk.get("max_trades_per_day", d.max_trades_per_day),
+        allow_short=bool(risk.get("allow_short", d.allow_short)),
     )
