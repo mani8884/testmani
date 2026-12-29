@@ -1,0 +1,26 @@
+# Scalping profile for 1-minute bars. Copy to config.toml and adjust.
+# Costs are the make-or-break input for scalping: set them to what YOUR
+# exchange/broker actually charges, or backtests will look far too good.
+[bot]
+symbol = "BTC-USD"
+starting_cash = 10000.0
+fee_rate = 0.0004         # 0.04% per fill (typical crypto taker fee; maker is often lower)
+spread_bps = 1.0          # full bid/ask spread in basis points (1 bp = 0.01%)
+slippage_bps = 0.5        # extra adverse price movement per fill
+# periods_per_year = 525600  # optional; inferred from bar spacing if omitted
+
+[strategy]
+name = "ema_rsi_scalp"
+ema_period = 50
+rsi_period = 7
+oversold = 25
+exit_rsi = 60
+
+[risk]
+risk_per_trade = 0.25     # fraction of equity per entry
+max_position_pct = 0.25
+stop_loss_pct = 0.003     # 0.30% stop
+take_profit_pct = 0.004   # 0.40% target
+max_hold_bars = 15        # time stop: exit after 15 bars (15 min on 1m data)
+max_daily_loss_pct = 0.02 # flatten and stop for the day after a 2% drawdown
+max_trades_per_day = 40

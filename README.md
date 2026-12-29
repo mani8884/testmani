@@ -26,6 +26,37 @@ python -m unittest -v
 
 CSV format: `timestamp,open,high,low,close[,volume]`, with ISO-8601 timestamps.
 
+## Scalping
+
+Scalping means many small, short trades, often holding for minutes. The bot supports it with:
+
+| Feature | Setting |
+|---|---|
+| Intraday bars (e.g. 1-minute CSVs; Sharpe is annualised from the bar spacing) | `periods_per_year` (optional) |
+| Bid/ask spread and slippage charged on every fill | `spread_bps`, `slippage_bps` |
+| Tight take-profit next to the stop-loss | `take_profit_pct`, `stop_loss_pct` |
+| Time stop: exit after N bars | `max_hold_bars` |
+| Daily loss limit: flatten and stop trading until the next day | `max_daily_loss_pct` |
+| Cap on entries per day | `max_trades_per_day` |
+| `ema_rsi_scalp` strategy: buys short RSI pullbacks while price is above a slow EMA | `[strategy]` |
+
+```bash
+# 1-minute synthetic data, ~2 weeks
+python -m tradingbot backtest --config config.scalp.example.toml --interval 1 --bars 20000
+
+# your own 1-minute data
+python -m tradingbot backtest --config config.scalp.example.toml --csv data/btc_1m.csv
+```
+
+**Costs decide whether scalping works.** On the same random data, the example scalper loses
+about 5.5% with realistic crypto costs (0.04% fee, 1 bp spread, 0.5 bp slippage) and about 0.1% with none.
+A 0.4% profit target leaves little room once roughly 0.1% per round trip goes to costs.
+Set the cost inputs to what your exchange really charges, and prefer maker (limit-order) fees where possible.
+
+Limits of bar-based backtests for scalping:
+- When the stop and the target are both inside one bar, the backtest assumes the stop hit first. That's conservative, but it's a guess.
+- Fills are simulated at bar prices. Real scalping needs order-book or tick data, limit orders, and low-latency execution, which are not built yet.
+
 ## Layout
 
 | Path | Purpose |
@@ -61,11 +92,13 @@ Add it to `REGISTRY` in `tradingbot/strategies/__init__.py`, then set `name = "m
 
 ## Roadmap
 
-- [ ] Live market data feed (e.g. exchange WebSocket / REST polling)
+- [ ] Live market data feed (exchange WebSocket for trades / order book)
+- [ ] Limit (maker) orders with queue-position-aware fill simulation for scalping
+- [ ] Tick / order-book data backtesting
 - [ ] Live broker adapter (e.g. Alpaca for stocks, ccxt for crypto) implementing `Broker`
 - [ ] More strategies (RSI mean reversion, breakout) and parameter sweeps
 - [ ] Persistent trade log and alerting
-- [ ] Kill switch / max daily loss guard before any live trading
+- [ ] Global kill switch and position reconciliation before any live trading
 
 ## Disclaimer
 

@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import argparse
 import logging
+from datetime import timedelta
 
 from tradingbot.broker.paper import PaperBroker
 from tradingbot.config import load_config
-from tradingbot.data import load_csv, synthetic_bars
+from tradingbot.data import bar_interval, load_csv, synthetic_bars
 from tradingbot.engine import Engine
-from tradingbot.metrics import build_report
+from tradingbot.metrics import build_report, periods_per_year
 from tradingbot.risk import RiskManager
 from tradingbot.strategies import build_strategy
 
@@ -19,6 +20,8 @@ def main(argv: list[str] | None = None) -> int:
     bt.add_argument("--config", help="path to config.toml (defaults used if omitted)")
     bt.add_argument("--csv", help="OHLCV CSV file; synthetic data used if omitted")
     bt.add_argument("--bars", type=int, default=500, help="number of synthetic bars")
+    bt.add_argument("--interval", type=float, default=1440,
+                    help="synthetic bar size in minutes (1440 = daily, 1 = one-minute)")
     bt.add_argument("--seed", type=int, default=42)
     bt.add_argument("-v", "--verbose", action="store_true", help="log every fill")
     args = p.parse_args(argv)
@@ -26,16 +29,23 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(message)s")
 
     cfg = load_config(args.config)
-    bars = load_csv(args.csv) if args.csv else synthetic_bars(args.bars, seed=args.seed)
-    broker = PaperBroker(cfg.starting_cash, cfg.fee_rate)
-    engine = Engine(
-        cfg.symbol,
-        build_strategy(cfg.strategy_name, **cfg.strategy_params),
-        broker,
-        RiskManager(cfg.risk_per_trade, cfg.max_position_pct, cfg.stop_loss_pct),
-        cfg.fee_rate,
-    )
+    if args.csv:
+        bars = load_csv(args.csv)
+    else:
+        interval = timedelta(minutes=args.interval)
+        # scale volatility so intraday synthetic bars are not wildly noisy
+        vol = 0.02 * (args.interval / 1440) ** 0.5
+        bars = synthetic_bars(args.bars, volatility=vol, drift=0.0, seed=args.seed, interval=interval)
+    broker = PaperBroker(cfg.starting_cash, cfg.fee_rate, cfg.spread_bps, cfg.slippage_bps)
+    risk = RiskManager(cfg.risk_per_trade, cfg.max_position_pct, cfg.stop_loss_pct,
+                       cfg.take_profit_pct, cfg.max_hold_bars, cfg.max_daily_loss_pct, cfg.max_trades_per_day)
+    engine = Engine(cfg.symbol, build_strategy(cfg.strategy_name, **cfg.strategy_params), broker, risk, cfg.fee_rate)
     result = engine.run(bars)
+    ppy = cfg.periods_per_year or periods_per_year(bar_interval(bars))
     print(f"{cfg.symbol} | {cfg.strategy_name} {cfg.strategy_params} | {len(bars)} bars")
-    print(build_report(result.equity_curve, result.fills, cfg.starting_cash))
+    print(build_report(result.equity_curve, result.fills, cfg.starting_cash, ppy))
+    if result.exit_reasons:
+        print("Exits        : " + ", ".join(f"{k}={v}" for k, v in sorted(result.exit_reasons.items())))
+    if result.halted_days:
+        print(f"Halted days  : {len(result.halted_days)} (daily loss limit)")
     return 0

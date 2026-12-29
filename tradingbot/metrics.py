@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from tradingbot.models import Fill, Side
 
@@ -17,6 +17,10 @@ class Report:
     sharpe: float
     num_trades: int
     win_rate: float
+    avg_trade_pnl: float = 0.0
+    profit_factor: float = 0.0
+    total_fees: float = 0.0
+    trades_per_day: float = 0.0
 
     def __str__(self) -> str:
         return (
@@ -26,7 +30,11 @@ class Report:
             f"Max drawdown : {self.max_drawdown:.2%}\n"
             f"Sharpe (ann.): {self.sharpe:.2f}\n"
             f"Round trips  : {self.num_trades}\n"
-            f"Win rate     : {self.win_rate:.1%}"
+            f"Win rate     : {self.win_rate:.1%}\n"
+            f"Avg trade PnL: {self.avg_trade_pnl:,.4f}\n"
+            f"Profit factor: {self.profit_factor:.2f}\n"
+            f"Fees paid    : {self.total_fees:,.2f}\n"
+            f"Trades / day : {self.trades_per_day:.1f}"
         )
 
 
@@ -69,6 +77,9 @@ def build_report(equity_curve: list[tuple[datetime, float]], fills: list[Fill], 
                  periods_per_year: int = 252) -> Report:
     values = [starting_cash] + [v for _, v in equity_curve]
     pnls = round_trip_pnls(fills)
+    gross_win = sum(p for p in pnls if p > 0)
+    gross_loss = -sum(p for p in pnls if p < 0)
+    days = len({ts.date() for ts, _ in equity_curve}) or 1
     return Report(
         start_equity=starting_cash,
         end_equity=values[-1],
@@ -77,4 +88,14 @@ def build_report(equity_curve: list[tuple[datetime, float]], fills: list[Fill], 
         sharpe=sharpe(values, periods_per_year),
         num_trades=len(pnls),
         win_rate=(sum(p > 0 for p in pnls) / len(pnls)) if pnls else 0.0,
+        avg_trade_pnl=(sum(pnls) / len(pnls)) if pnls else 0.0,
+        profit_factor=(gross_win / gross_loss) if gross_loss else (math.inf if gross_win else 0.0),
+        total_fees=sum(f.fee for f in fills),
+        trades_per_day=len(pnls) / days,
     )
+
+
+def periods_per_year(interval: timedelta, trading_seconds_per_year: float = 365 * 24 * 3600) -> int:
+    """Bars per year for a given bar spacing. Default assumes a 24/7 market (crypto)."""
+    secs = interval.total_seconds()
+    return max(1, round(trading_seconds_per_year / secs)) if secs > 0 else 252

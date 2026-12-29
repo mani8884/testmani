@@ -39,8 +39,13 @@ def synthetic_bars(
     volatility: float = 0.02,
     seed: int | None = 42,
     start: datetime | None = None,
+    interval: timedelta = timedelta(days=1),
 ) -> list[Bar]:
-    """Generate a geometric random walk of daily bars. Useful for smoke tests."""
+    """Generate a geometric random walk of bars (daily by default). Useful for smoke tests.
+
+    For intraday/scalping tests pass e.g. ``interval=timedelta(minutes=1)`` and a much
+    smaller ``volatility`` (around 0.001 per minute).
+    """
     rng = random.Random(seed)
     ts = start or datetime(2024, 1, 1)
     price = start_price
@@ -52,8 +57,16 @@ def synthetic_bars(
         low = min(open_, close) * (1 - abs(rng.gauss(0, volatility / 2)))
         bars.append(Bar(ts, open_, high, low, close, rng.uniform(1e3, 1e5)))
         price = close
-        ts += timedelta(days=1)
+        ts += interval
     return bars
+
+
+def bar_interval(bars: list[Bar]) -> timedelta:
+    """Median spacing between bars (used to annualise metrics)."""
+    if len(bars) < 2:
+        return timedelta(days=1)
+    deltas = sorted(b.timestamp - a.timestamp for a, b in zip(bars, bars[1:]))
+    return deltas[len(deltas) // 2]
 
 
 def stream(bars: list[Bar]) -> Iterator[Bar]:
