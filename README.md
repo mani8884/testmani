@@ -44,9 +44,12 @@ Scalping means many small, short trades, often holding for minutes. The bot supp
 # 1-minute synthetic data, ~2 weeks
 python -m tradingbot backtest --config config.scalp.example.toml --interval 1 --bars 20000
 
-# your own 1-minute data
-python -m tradingbot backtest --config config.scalp.example.toml --csv data/btc_1m.csv
+# real crypto data: download 30 days of 1-minute candles from Binance (public, no API key)
+python -m tradingbot download BTCUSDT --days 30
+python -m tradingbot backtest --config config.scalp.example.toml --csv data/BTCUSDT_1m.csv
 ```
+
+Downloaded data files are git-ignored.
 
 **Costs decide whether scalping works.** On the same random data, the example scalper loses
 about 5.5% with realistic crypto costs (0.04% fee, 1 bp spread, 0.5 bp slippage) and about 0.1% with none.

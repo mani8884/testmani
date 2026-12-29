@@ -24,7 +24,18 @@ def main(argv: list[str] | None = None) -> int:
                     help="synthetic bar size in minutes (1440 = daily, 1 = one-minute)")
     bt.add_argument("--seed", type=int, default=42)
     bt.add_argument("-v", "--verbose", action="store_true", help="log every fill")
+    dl = sub.add_parser("download", help="download crypto candles from Binance public data (no key)")
+    dl.add_argument("symbol", help="e.g. BTCUSDT, ETHUSDT, SOLUSDT")
+    dl.add_argument("--interval", default="1m", help="1m, 3m, 5m, 15m, 1h, 1d")
+    dl.add_argument("--days", type=float, default=30)
+    dl.add_argument("--out", help="output CSV (default data/<SYMBOL>_<interval>.csv)")
     args = p.parse_args(argv)
+
+    if args.command == "download":
+        from tradingbot.download import download
+        path = download(args.symbol, args.interval, args.days, args.out)
+        print(f"saved {path}")
+        return 0
 
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(message)s")
 
